@@ -1,0 +1,11 @@
+{
+  "trigger": "schedule",
+  "notes": "OpenAlex collector; 1035 ok, 0 failed, 17.5 min",
+  "ok": 1035,
+  "failed": 0,
+  "attempted": 1035,
+  "matched": 1035,
+  "collected": 1035,
+  "stopped": false,
+  "targeted": false
+}
