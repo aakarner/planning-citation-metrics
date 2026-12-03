@@ -648,6 +648,10 @@ def department_page(d, roster, slugs, base, dslug="", unlisted=()) -> str:
 # program with two faculty tracked sat second of 121.
 MIN_FACULTY_TO_RANK = 3
 RECENT_DAYS = 90     # the homepage narrates roster changes from this many days back
+# Each list of changes shows its newest rows and folds the rest away (Alex, 2026-12-03:
+# 38 profiles found in the window made the block the longest thing on the page).
+NEW_SHOWN = 10
+NEW_FOLD_MIN = 3     # a fold holding one or two rows takes more room than the rows do
 # The "Promotions recorded" fold is hidden (Alex, 2026-10-12): 136 entries, nearly all
 # our record catching up with ranks Tom's sheet had missed, not promotions this term.
 # Flip to True once the record has settled and the entries are read in near real time.
@@ -714,8 +718,20 @@ def reversal(old: dict, new: dict, closed_on: dict) -> bool:
     return before is not None and before["department_id"] == new["department_id"]
 
 
+def newest_then_fold(items: list[str], shown: int = NEW_SHOWN, fold_min: int = NEW_FOLD_MIN) -> str:
+    """A list of rows, newest first, as the first `shown` and a fold holding the
+    rest. Nothing is dropped: the badge above still counts every row, and a
+    list too short to fill a fold of `fold_min` rows is shown whole."""
+    if len(items) < shown + fold_min:
+        return f'<ul class="plain">{"".join(items)}</ul>'
+    head, rest = items[:shown], items[shown:]
+    return (f'<ul class="plain">{"".join(head)}</ul>'
+            f'<details class="more"><summary>{t("home", "new_earlier", n=len(rest))}</summary>'
+            f'<ul class="plain">{"".join(rest)}</ul></details>')
+
+
 def recent_changes(affs: list[dict], since: str | None) -> dict:
-    """Moves, promotions and departures dated on or after `since`.
+    """Moves, promotions and departures dated on or after `since`, moves newest first.
 
     A change is a row closed on day X and, for moves and promotions, a new row
     for the same person opened on day X: same department with a higher rank is
@@ -725,6 +741,7 @@ def recent_changes(affs: list[dict], since: str | None) -> dict:
     out = {"moves": [], "promos": [], "departed": 0}
     if not since:
         return out
+    moves = []
     primary = [a for a in affs if str(a["is_primary"]) == "1"]
     open_by = {a["person_id"]: a for a in primary if not a["end_date"]}
     closed_on = {(a["person_id"], a["end_date"]): a for a in primary if a["end_date"]}
@@ -739,23 +756,25 @@ def recent_changes(affs: list[dict], since: str | None) -> dict:
         elif new["department_id"] != old["department_id"]:
             if reversal(old, new, closed_on):
                 continue
-            out["moves"].append((old["person_id"], old["dept"], new["dept"]))
+            moves.append((old["end_date"], (old["person_id"], old["dept"], new["dept"])))
         elif RANK_ORDER.get(new["rank"], -1) > RANK_ORDER.get(old["rank"], -1):
             # where the new rank was read: a program website during a roster
             # review (mostly records catching up) or a change on a Scholar profile
             origin = "website" if "department page" in (new.get("source") or "") else "profile"
             out["promos"].append((old["person_id"], new["dept"], old["rank"], new["rank"], origin))
+    out["moves"] = [m for _, m in sorted(moves, key=lambda m: m[0], reverse=True)]
     return out
 
 
 def discovery_finds(since: str | None, review_csv: Path = REPO_ROOT / "data" / "review" / "identity_candidates.csv") -> list[dict]:
-    """Scholar profiles the discovery search accepted on or after `since`."""
+    """Scholar profiles the discovery search accepted on or after `since`, newest first."""
     if not since or not review_csv.exists():
         return []
     with review_csv.open(newline="", encoding="utf-8") as f:
-        return [r for r in csv.DictReader(f)
-                if r["source"] == "google_scholar" and r["status"] == "accepted"
-                and (r.get("reviewed_at") or "") >= since]
+        found = [r for r in csv.DictReader(f)
+                 if r["source"] == "google_scholar" and r["status"] == "accepted"
+                 and (r.get("reviewed_at") or "") >= since]
+    return sorted(found, key=lambda r: r["reviewed_at"], reverse=True)
 
 
 def index_page(data, slugs, dslugs, base) -> str:
@@ -824,7 +843,7 @@ def index_page(data, slugs, dslugs, base) -> str:
     n_prof = len(promo_items) - n_web
     promo_note = (f'<p class="sub" style="margin:8px 0 6px">{t("home", "new_promos_note", n_pages=n_web, n_profiles=n_prof)}</p>'
                   if promo_items else "")
-    found_li, moves_li, promos_li = "".join(found_items), "".join(move_items), "".join(promo_items)
+    promos_li = "".join(promo_items)
     promo_fold = (f"""
   <details class="fold" style="margin-top:14px"><summary>{t("home", "new_promos_heading")} <span class="count">{len(promo_items)}</span></summary>
     {promo_note}<ul class="plain two">{promos_li}</ul></details>""" if SHOW_PROMOTIONS and promo_items else "")
@@ -836,16 +855,16 @@ def index_page(data, slugs, dslugs, base) -> str:
     head, sep, tail = mix_key.partition(' &middot; <i class="k oa"></i>')
     tail = tail.replace(" &middot; ", ' &middot; <i class="k pop"></i>', 1)
     mix_key = head + sep + tail
-    if found_li or moves_li or promo_fold or ch["departed"]:
+    if found_items or move_items or promo_fold or ch["departed"]:
         new_block = f"""
   <h2>{t("home", "new_heading")}</h2>
   <p class="sub" style="margin:-6px 0 14px">{t("home", "new_lede")}</p>
   <div class="cols2">
     <div class="col"><h3>{t("home", "new_found_heading")} <span class="count">{len(found_items)}</span></h3>
       <p class="sub">{t("home", "new_found_note")}</p>
-      <ul class="plain">{found_li}</ul></div>
+      {newest_then_fold(found_items)}</div>
     <div class="col"><h3>{t("home", "new_moves_heading")} <span class="count">{len(move_items)}</span></h3>
-      <ul class="plain">{moves_li}</ul></div>
+      {newest_then_fold(move_items)}</div>
   </div>
 {promo_fold}
   <p class="sub" style="margin-top:12px">{t("home", "new_departed", n=ch["departed"], repo=REPO)}</p>"""

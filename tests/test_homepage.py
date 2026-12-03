@@ -251,3 +251,38 @@ def test_percentile_ordinals_take_the_right_suffix():
     assert [pct(v) for v in (0.01, 0.02, 0.03, 0.04, 0.11, 0.12, 0.13, 0.21, 0.42, 0.43, 0.81, 1.0)] == [
         "1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "42nd", "43rd", "81st", "100th"]
     assert pct(None) == "&mdash;"
+
+
+def test_a_long_change_list_shows_its_newest_rows_and_folds_the_rest():
+    """2026-12-03: 38 profiles found in ninety days made the block the longest
+    thing on the homepage. Every row is still on the page; the older ones sit
+    behind a fold, and a fold is not opened for one or two rows."""
+    import re
+    from pipeline.build_site import NEW_FOLD_MIN, NEW_SHOWN, newest_then_fold, t
+    rows = lambda n: [f"<li>row {i}</li>" for i in range(n)]
+
+    short = newest_then_fold(rows(NEW_SHOWN + NEW_FOLD_MIN - 1))
+    assert "<details" not in short and short.count("<li>") == NEW_SHOWN + NEW_FOLD_MIN - 1
+
+    long = newest_then_fold(rows(38))
+    head, rest = re.findall(r'<ul class="plain">(.*?)</ul>', long, flags=re.S)
+    assert head.count("<li>") == NEW_SHOWN and rest.count("<li>") == 38 - NEW_SHOWN
+    assert head.startswith("<li>row 0</li>") and rest.startswith(f"<li>row {NEW_SHOWN}</li>")
+    assert f'<summary>{t("home", "new_earlier", n=38 - NEW_SHOWN)}</summary>' in long
+
+
+def test_moves_and_finds_come_newest_first(tmp_path):
+    from pipeline.build_site import discovery_finds
+    affs = [aff(1, "a", 1, "assistant", end="2026-09-15"), aff(2, "a", 2, "assistant", start="2026-09-15"),
+            aff(3, "b", 1, "assistant", end="2026-11-02"), aff(4, "b", 3, "assistant", start="2026-11-02"),
+            aff(5, "c", 2, "assistant", end="2026-10-01"), aff(6, "c", 1, "assistant", start="2026-10-01")]
+    assert [m[0] for m in recent_changes(affs, "2026-09-01")["moves"]] == ["b", "c", "a"]
+
+    csv_path = tmp_path / "identity_candidates.csv"
+    csv_path.write_text("person_id,source,status,reviewed_at\n"
+                        "1,google_scholar,accepted,2026-09-20\n"
+                        "2,google_scholar,accepted,2026-11-16\n"
+                        "3,google_scholar,rejected,2026-11-20\n"
+                        "4,google_scholar,accepted,2026-08-01\n"
+                        "5,google_scholar,accepted,2026-10-12\n", encoding="utf-8")
+    assert [r["person_id"] for r in discovery_finds("2026-09-01", csv_path)] == ["2", "5", "1"]

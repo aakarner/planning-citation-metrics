@@ -239,6 +239,10 @@ details.fold{border:1px solid var(--rule);border-radius:8px;padding:0 16px;margi
 details.fold summary{cursor:pointer;padding:11px 0;font-weight:600;list-style:none;color:var(--ink)}details.fold summary::-webkit-details-marker{display:none}
 details.fold summary::before{content:"\\25B8";display:inline-block;width:16px;color:var(--muted)}details.fold[open] summary::before{content:"\\25BE"}
 details.fold[open]{padding-bottom:12px}
+details.more summary{cursor:pointer;padding:9px 0;border-top:1px solid var(--rule-soft);list-style:none;font-size:13.5px;font-weight:600;color:var(--muted)}
+details.more summary::-webkit-details-marker{display:none}details.more summary:hover{color:var(--ink)}
+details.more summary::before{content:"\\25B8";display:inline-block;width:16px}details.more[open] summary::before{content:"\\25BE"}
+details.more[open] summary{border-bottom:1px solid var(--rule-soft)}
 @media(max-width:720px){.cols2,.cols3{grid-template-columns:1fr}ul.plain.two{columns:1}}
 
 /* ------------------------------------------------------------------ phone */

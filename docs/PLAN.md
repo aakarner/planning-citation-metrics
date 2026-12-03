@@ -213,7 +213,8 @@ come from each source. Medians and 75th percentiles by rank. "Most cited in the 
 year": the five people in each rank who received the most citations in the twelve months
 before their profile was last read, estimated from the profile's own per-year counts.
 "New to the record": Scholar profiles found and moves between programs in the last ninety
-days, and how many people left the tracked programs. A fold listing rank changes exists
+days, newest first, each list showing its ten newest rows with the rest folded away, and
+how many people left the tracked programs. A fold listing rank changes exists
 but is switched off while the record catches up with ranks the workbook had missed.
 Collapsed leaderboards of most-cited faculty and programs.
 

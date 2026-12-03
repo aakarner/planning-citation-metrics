@@ -100,12 +100,13 @@ rising_note = """Scholar reports whole calendar years, so the past year is this 
      the matching share of last year's. Profiles with fewer than {min_total} citations in all are
      left out."""
 new_heading = "New to the record"
-new_lede = """What changed in the last three months. Everything here comes from a person's own public
-     Scholar profile or their program's website."""
+new_lede = """What changed in the last three months, newest first. Everything here comes from a person's
+     own public Scholar profile or their program's website."""
 new_found_heading = "Scholar profiles found"
 new_found_note = """People previously shown on OpenAlex or Publish or Perish figures who now have a Scholar
      profile on record. A search each week adds more as it finds them."""
 new_moves_heading = "Now at a new program"
+new_earlier = "{n} earlier"
 new_promos_heading = "Promotions recorded"
 new_promos_note = """{n_pages} of these were read from program websites or confirmed by a reviewer during
      roster checks, which mostly brought records up to date rather than marking promotions this
